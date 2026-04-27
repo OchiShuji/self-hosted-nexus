@@ -135,6 +135,14 @@ resource "aws_vpc_security_group_ingress_rule" "sg_ec2_ingress" {
   referenced_security_group_id = aws_security_group.sg_vpc_endpoint.id
 }
 
+resource "aws_vpc_security_group_ingress_rule" "sg_ec2_ingress_2" {
+  security_group_id = aws_security_group.sg_ec2.id
+  from_port         = 8081
+  ip_protocol       = "tcp"
+  to_port           = 8081
+  cidr_ipv4         = local.vpc_cidr
+}
+
 ### Endpoint  #######################################################
 resource "aws_vpc_endpoint" "s3" {
   vpc_id = aws_vpc.vpc.id
@@ -289,7 +297,6 @@ module "alb" {
     }
   }
 
-
   listeners = {
     ex-http-https-redirect = {
       port     = 80
@@ -309,4 +316,24 @@ module "alb" {
       target_id        = aws_instance.nexus_server.id
     }
   }
+}
+
+### NAT  #######################################################
+resource "aws_eip" "nat" {}
+
+resource "aws_nat_gateway" "nat" {
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public_subnet[0].id
+
+  tags = {
+    Name = "NAT"
+  }
+
+  depends_on = [aws_internet_gateway.igw]
+}
+
+resource "aws_route" "private_nat" {
+  route_table_id         = aws_route_table.private_rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_nat_gateway.nat.id
 }
